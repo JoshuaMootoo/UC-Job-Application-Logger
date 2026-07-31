@@ -87,7 +87,7 @@ function markOutcomeUpdated(sheetRow) {
 // ── Append a new row ─────────────────────────────────────────────────────────
 // Used by the "Add job from LinkedIn" feature (popup.js and linkedin-content.js)
 // to log a job that has no existing sheet row yet. Date Applied (column A) is
-// left blank since finding a listing isn't the same as having applied to it.
+// set to today, matching the DD/MM/YYYY format used everywhere else.
 function appendApplicationRow(employer, jobTitle, jobUrl) {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
@@ -95,7 +95,7 @@ function appendApplicationRow(employer, jobTitle, jobUrl) {
         action:       'appendRow',
         appsScriptUrl: APPS_SCRIPT_URL,
         sheetTab:      SHEET_TAB,
-        values:        ['', employer, jobTitle, jobUrl],
+        values:        [todayFormatted(), employer, jobTitle, jobUrl],
       },
       response => {
         if (chrome.runtime.lastError) {
@@ -108,4 +108,12 @@ function appendApplicationRow(employer, jobTitle, jobUrl) {
       }
     );
   });
+}
+
+// Returns today's date as DD/MM/YYYY, matching the format the rest of the
+// sheet (and the UC auto-fill's date split) already expects.
+function todayFormatted() {
+  const d   = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }

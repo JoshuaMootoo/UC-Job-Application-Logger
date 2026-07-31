@@ -93,9 +93,8 @@ The extension expects columns in this exact order:
 
 Row 1 should be a header row — it is skipped automatically.
 
-Rows added via the LinkedIn button/popup leave column A blank until you
-actually apply — fill in the date yourself, or use the UC panel's auto-fill
-once you submit the application.
+Rows added via the LinkedIn button/popup set column A to the date you added
+the listing — edit it later if the date you actually apply differs.
 
 ### 5. Load the extension in Chrome
 
@@ -124,8 +123,7 @@ once you submit the application.
 ## Adding a job from LinkedIn
 
 There are two ways to log a job you found on LinkedIn — a new row is
-appended with the company, job title and link (Date Applied is left blank
-until you actually apply and use the UC panel above).
+appended with today's date, the company, job title and link.
 
 **While viewing the listing:**
 
