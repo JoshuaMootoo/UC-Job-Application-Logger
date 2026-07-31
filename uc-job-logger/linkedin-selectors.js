@@ -12,16 +12,31 @@
 // company link near it in DevTools, and update the selectors below.
 
 function extractLinkedInJobInfo() {
-  const titleEl  = document.querySelector('h1');
-  let   jobTitle = (titleEl?.textContent || '').trim();
-
   // The company name is normally rendered as a link to /company/... near the title.
   const companyLink = document.querySelector('a[href*="/company/"]');
   let   company      = (companyLink?.textContent || '').trim();
 
-  // Fallback: the tab title is formatted "Company hiring Job Title in Location | LinkedIn".
+  // The job title lives in an <h1> within the same "top card" section as the
+  // company link. document.querySelector('h1') alone isn't reliable — LinkedIn
+  // has other (often hidden/nav) <h1> elements earlier in the page that aren't
+  // the job title — so walk up from the company link to find the nearest
+  // ancestor that actually contains one.
+  let jobTitle = '';
+  let node = companyLink?.parentElement;
+  for (let i = 0; i < 8 && node && !jobTitle; i++) {
+    jobTitle = (node.querySelector('h1')?.textContent || '').trim();
+    node = node.parentElement;
+  }
+  if (!jobTitle) {
+    jobTitle = (document.querySelector('h1')?.textContent || '').trim();
+  }
+
+  // Fallback: parse the tab title if either field is still missing. LinkedIn
+  // has used a couple of different title formats over time.
   if (!company || !jobTitle) {
-    const match = document.title.match(/^(.*?)\s+hiring\s+(.*?)\s+in\s+/i);
+    const title = document.title;
+    let match = title.match(/^(.*?)\s+hiring\s+(.*?)\s+in\s+/i);            // "Company hiring Job Title in Location | LinkedIn"
+    if (!match) match = title.match(/^(.*?)\s+-\s+(.*?)\s*\|\s*LinkedIn/i); // "Job Title - Company | LinkedIn"
     if (match) {
       company  = company  || match[1].trim();
       jobTitle = jobTitle || match[2].trim();
