@@ -83,3 +83,29 @@ function markAddedToUC(sheetRow) {
 function markOutcomeUpdated(sheetRow) {
   return writeCell(sheetRow, 'G', true);
 }
+
+// ── Append a new row ─────────────────────────────────────────────────────────
+// Used by the "Add job from LinkedIn" feature (popup.js and linkedin-content.js)
+// to log a job that has no existing sheet row yet. Date Applied (column A) is
+// left blank since finding a listing isn't the same as having applied to it.
+function appendApplicationRow(employer, jobTitle, jobUrl) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage(
+      {
+        action:       'appendRow',
+        appsScriptUrl: APPS_SCRIPT_URL,
+        sheetTab:      SHEET_TAB,
+        values:        ['', employer, jobTitle, jobUrl],
+      },
+      response => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else if (response?.error) {
+          reject(new Error(response.error));
+        } else {
+          resolve(response.row);
+        }
+      }
+    );
+  });
+}
