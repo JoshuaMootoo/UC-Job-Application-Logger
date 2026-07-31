@@ -7,31 +7,52 @@
 //      you paste a link into the popup, so the parsing logic only lives here
 //      once instead of being duplicated in both flows.
 //
-// LinkedIn's markup/class names shift over time. If extraction starts coming
-// back empty, open a /jobs/view/ page, inspect the job title heading and the
-// company link near it in DevTools, and update the selectors below.
+// LinkedIn's current job page layout doesn't use a real <h1> for the title —
+// it's a plain <p> with only auto-generated/hashed class names, so there's
+// no stable class or tag to select it by directly. If extraction starts
+// coming back empty, open a /jobs/view/ page, inspect the job title element
+// and the company link near it in DevTools, and update the logic below.
 
 function extractLinkedInJobInfo() {
   // The company name is normally rendered as a link to /company/... near the title.
   const companyLink = document.querySelector('a[href*="/company/"]');
   let   company      = (companyLink?.textContent || '').trim();
 
-  // The job title lives in an <h1> within the same "top card" section as the
-  // company link. document.querySelector('h1') alone isn't reliable — LinkedIn
-  // has other (often hidden/nav) <h1> elements earlier in the page that aren't
-  // the job title — so walk up from the company link to find the nearest
-  // ancestor that actually contains one.
   let jobTitle = '';
+
+  // Try 1: some LinkedIn layouts still use a real <h1> for the title,
+  // somewhere in the same "top card" section as the company link.
   let node = companyLink?.parentElement;
-  for (let i = 0; i < 8 && node && !jobTitle; i++) {
+  for (let i = 0; i < 10 && node && !jobTitle; i++) {
     jobTitle = (node.querySelector('h1')?.textContent || '').trim();
     node = node.parentElement;
   }
+
+  // Try 2: the current layout has no heading tag at all — the title is a
+  // plain <p> immediately before the "<location> · <posted> · <n> applicants"
+  // line. That line's wording is stable even though its classes aren't, so
+  // find it by text and take the paragraph right before it.
+  if (!jobTitle) {
+    let scope = companyLink?.parentElement;
+    let metaP = null;
+    for (let i = 0; i < 10 && scope && !metaP; i++) {
+      metaP = Array.from(scope.querySelectorAll('p'))
+        .find(p => /\bago\b/i.test(p.textContent) && /applicant/i.test(p.textContent));
+      if (!metaP) scope = scope.parentElement;
+    }
+    if (metaP) {
+      const paragraphs = Array.from(scope.querySelectorAll('p'));
+      const idx = paragraphs.indexOf(metaP);
+      if (idx > 0) jobTitle = paragraphs[idx - 1].textContent.trim();
+    }
+  }
+
+  // Try 3: the page's first <h1>, whatever that turns out to be.
   if (!jobTitle) {
     jobTitle = (document.querySelector('h1')?.textContent || '').trim();
   }
 
-  // Fallback: parse the tab title if either field is still missing. LinkedIn
+  // Try 4: parse the tab title if either field is still missing. LinkedIn
   // has used a couple of different title formats over time.
   if (!company || !jobTitle) {
     const title = document.title;
