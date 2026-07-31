@@ -2,7 +2,9 @@
 
 A Chrome extension that reads your job applications from a Google Sheet and
 injects a floating panel into Universal Credit journal pages so you can
-copy field values or auto-fill the journal entry form with one click.
+copy field values or auto-fill the journal entry form with one click. It also
+lets you log a job straight from LinkedIn — either with a button while
+you're viewing the listing, or by pasting a link into the toolbar popup.
 
 ---
 
@@ -10,14 +12,23 @@ copy field values or auto-fill the journal entry form with one click.
 
 ```
 uc-job-logger/
-├── manifest.json    Chrome extension manifest (MV3)
-├── config.js        Your Sheet ID and API key
-├── selectors.js     UC form field IDs (update if the form changes)
-├── content.js       Injected into UC pages — panel logic and auto-fill
-├── panel.html       Floating panel markup (loaded into a shadow DOM)
-├── panel.css        Panel styles (scoped inside the shadow DOM)
-├── sheets.js        Google Sheets API v4 helper
-└── icons/           Extension icons at 16 / 48 / 128 px
+├── manifest.json         Chrome extension manifest (MV3)
+├── config.js             Your Sheet ID, API key and Apps Script URL
+├── selectors.js           UC form field IDs (update if the form changes)
+├── content.js             Injected into UC pages — panel logic and auto-fill
+├── panel.html             UC floating panel markup (loaded into a shadow DOM)
+├── panel.css              UC panel styles (scoped inside the shadow DOM)
+├── linkedin-selectors.js  Reads job title/company/URL off a rendered LinkedIn job page
+├── linkedin-content.js    Injected into LinkedIn job pages — "Add to Job Logger" button
+├── linkedin-panel.html    LinkedIn button markup (loaded into a shadow DOM)
+├── linkedin-panel.css     LinkedIn button styles (scoped inside the shadow DOM)
+├── popup.html             Toolbar popup — paste a LinkedIn link from anywhere
+├── popup.js               Popup logic — triggers the background-tab scrape and saves
+├── popup.css              Popup styles
+├── background.js          Service worker — writes to Sheets and scrapes pasted links
+├── sheets.js              Google Sheets API v4 helper (fetch + write + append)
+├── apps-script.js         Paste into your Sheet's Apps Script — writes/appends rows
+└── icons/                 Extension icons at 16 / 48 / 128 px
 ```
 
 ---
@@ -82,6 +93,10 @@ The extension expects columns in this exact order:
 
 Row 1 should be a header row — it is skipped automatically.
 
+Rows added via the LinkedIn button/popup leave column A blank until you
+actually apply — fill in the date yourself, or use the UC panel's auto-fill
+once you submit the application.
+
 ### 5. Load the extension in Chrome
 
 1. Open Chrome and go to `chrome://extensions`.
@@ -103,6 +118,32 @@ Row 1 should be a header row — it is skipped automatically.
    - Click **Auto-fill form** to populate all UC journal fields at once.
 5. Click the **−** button to collapse the panel; it remembers the state.
 6. Click **↻** to re-fetch the sheet (useful after you add a new row).
+
+---
+
+## Adding a job from LinkedIn
+
+There are two ways to log a job you found on LinkedIn — a new row is
+appended with the company, job title and link (Date Applied is left blank
+until you actually apply and use the UC panel above).
+
+**While viewing the listing:**
+
+1. Open any `linkedin.com/jobs/view/...` page.
+2. A **+ Add to Job Logger** button appears in the bottom-right corner.
+3. Click it — it reads the job title/company straight off the page and adds
+   a row to your sheet. The button flips to **✓ Added**; it resets
+   automatically if you click through to a different listing.
+
+**From anywhere, by pasting a link:**
+
+1. Click the extension's icon in the toolbar.
+2. Paste a LinkedIn job URL and click **Fetch**.
+3. The extension briefly opens the link in a background tab (using your
+   logged-in LinkedIn session — a plain background fetch gets redirected to
+   a generic search page instead of the real posting, so this is the
+   reliable way) then closes it and fills in the Company / Job title fields.
+4. Check the fields (edit them if anything looks off) and click **Add to sheet**.
 
 ---
 
@@ -136,6 +177,27 @@ const SELECTORS = {
 
 ---
 
+## Updating LinkedIn extraction if it stops working
+
+LinkedIn's markup changes over time, which can break the job title/company
+extraction. The logic lives in one place, `linkedin-selectors.js`, used by
+both the on-page button and the popup:
+
+1. Open a `linkedin.com/jobs/view/...` page and press **F12**.
+2. Use the inspector cursor to click the job title and the company name link.
+3. Compare what you see against the selectors in `extractLinkedInJobInfo()`
+   in `linkedin-selectors.js` (currently: the page's `h1` for the title, and
+   the nearest `a[href*="/company/"]` for the company) and update them.
+4. Reload the extension in `chrome://extensions` and refresh the LinkedIn page.
+
+If you already had `apps-script.js` deployed from before this feature was
+added, paste the updated file back into your Sheet's Apps Script editor and
+create a new deployment (**Deploy → Manage deployments → edit → New
+version**) so it picks up the row-append support — otherwise "Add to sheet"
+will fail.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -145,6 +207,9 @@ const SELECTORS = {
 | "Sheets API returned 404" | Wrong `SHEET_ID` or `SHEET_TAB` | Double-check `config.js` values |
 | Auto-fill fills 0 fields | Form field IDs have changed | Follow "Updating selectors" above |
 | Copied value is empty | Data missing in that sheet cell | Check the sheet row |
+| LinkedIn button/popup fields come back empty | LinkedIn markup changed, or you're not logged in to LinkedIn in this Chrome profile | Log in to LinkedIn; follow "Updating LinkedIn extraction" above |
+| Popup "Fetch" times out | LinkedIn page took too long to load, or the link isn't a job page | Re-check the URL is a `linkedin.com/jobs/view/...` link and try again |
+| "Add to sheet" fails after upgrading | Apps Script deployment predates the appendRow support | Redeploy `apps-script.js` — see "Updating LinkedIn extraction" above |
 
 ---
 
@@ -153,5 +218,7 @@ const SELECTORS = {
 | Permission | Why |
 |------------|-----|
 | `storage` | Remembers whether the panel is collapsed |
+| `scripting` | Lets the background worker read job details out of a background LinkedIn tab when you paste a link into the popup |
 | Host permission: `*.universal-credit.service.gov.uk` | Allows the content script to run and lets the panel read the UC page DOM for auto-fill |
 | Host permission: `sheets.googleapis.com` | Allows `fetch()` calls to the Sheets API v4 |
+| Host permission: `linkedin.com` | Lets the "Add to Job Logger" button run on job pages, and lets the background worker open/read a pasted link |

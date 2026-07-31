@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Add job from LinkedIn</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="popup">
+    <h1>Add job from LinkedIn</h1>
+
+    <label for="link-input">LinkedIn job link</label>
+    <div class="input-row">
+      <input id="link-input" type="text" placeholder="https://www.linkedin.com/jobs/view/...">
+      <button id="fetch-btn">Fetch</button>
+    </div>
+
+    <div id="fields" class="fields hidden">
+      <label for="employer-input">Company</label>
+      <input id="employer-input" type="text">
+
+      <label for="jobtitle-input">Job title</label>
+      <input id="jobtitle-input" type="text">
+
+      <button id="save-btn">Add to sheet</button>
+    </div>
+
+    <p id="status-msg" class="status-msg"></p>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="sheets.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

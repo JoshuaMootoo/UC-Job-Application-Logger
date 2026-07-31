@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Quickly log job applications to your Universal Credit journal from a Google Sheet.",
 
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
   "background": {
     "service_worker": "background.js"
   },
@@ -12,13 +12,24 @@
     "*://*.universal-credit.service.gov.uk/*",
     "https://sheets.googleapis.com/*",
     "https://script.google.com/*",
-    "https://script.googleusercontent.com/*"
+    "https://script.googleusercontent.com/*",
+    "*://*.linkedin.com/*"
   ],
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Add job from LinkedIn"
+  },
 
   "content_scripts": [
     {
       "matches": ["*://*.universal-credit.service.gov.uk/*"],
       "js": ["config.js", "selectors.js", "sheets.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.linkedin.com/jobs/view/*"],
+      "js": ["config.js", "linkedin-selectors.js", "sheets.js", "linkedin-content.js"],
       "run_at": "document_idle"
     }
   ],
@@ -27,6 +38,10 @@
     {
       "resources": ["panel.html", "panel.css"],
       "matches": ["*://*.universal-credit.service.gov.uk/*"]
+    },
+    {
+      "resources": ["linkedin-panel.html", "linkedin-panel.css"],
+      "matches": ["*://*.linkedin.com/*"]
     }
   ],
 
