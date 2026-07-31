@@ -2,81 +2,86 @@
 // Injected into linkedin.com/jobs/view/* pages at document_idle.
 // Loaded after: config.js → linkedin-selectors.js → sheets.js → this file.
 //
-// Shows a small floating "+ Add to Job Logger" button. Clicking it reads the
-// job title/company/URL straight from the page (extractLinkedInJobInfo, in
-// linkedin-selectors.js) and appends a row to the sheet — no auto-fill
-// involved, this only logs that you found the listing.
+// Shows a small "+ Add to Job Logger" button inline, right next to the
+// company name on the page. Clicking it reads the job title/company/URL
+// straight from the page (extractLinkedInJobInfo, in linkedin-selectors.js)
+// and appends a row to the sheet — no auto-fill involved, this only logs
+// that you found the listing.
 
 (async () => {
-  if (document.getElementById('uc-job-logger-li-host')) return;
+  const styleHref     = chrome.runtime.getURL('linkedin-panel.css');
+  const panelHtmlText = await fetch(chrome.runtime.getURL('linkedin-panel.html')).then(r => r.text());
 
-  // ── Shadow DOM host ─────────────────────────────────────────────────────
-  const host = document.createElement('div');
-  host.id = 'uc-job-logger-li-host';
-  Object.assign(host.style, {
-    position:   'fixed',
-    bottom:     '20px',
-    right:      '20px',
-    zIndex:     '2147483647',
-    lineHeight: 'initial',
-    fontFamily: 'initial',
-  });
-  document.body.appendChild(host);
+  // Tracks the company-name link the button is currently attached next to,
+  // so we can tell when LinkedIn has swapped in a different job.
+  let lastCompanyLink = null;
 
-  const shadow = host.attachShadow({ mode: 'open' });
+  function attachButton(companyLink) {
+    document.getElementById('uc-job-logger-li-host')?.remove();
 
-  const styleLink = document.createElement('link');
-  styleLink.rel  = 'stylesheet';
-  styleLink.href = chrome.runtime.getURL('linkedin-panel.css');
-  shadow.appendChild(styleLink);
+    const host = document.createElement('span');
+    host.id = 'uc-job-logger-li-host';
+    Object.assign(host.style, {
+      display:       'inline-flex',
+      verticalAlign: 'middle',
+      marginLeft:    '10px',
+      lineHeight:    'initial',
+      fontFamily:    'initial',
+    });
 
-  const panelHtml = await fetch(chrome.runtime.getURL('linkedin-panel.html')).then(r => r.text());
-  const tpl = document.createElement('div');
-  tpl.innerHTML = panelHtml.trim();
-  shadow.appendChild(tpl.firstElementChild);
+    const shadow = host.attachShadow({ mode: 'open' });
 
-  const addBtn   = shadow.getElementById('li-add-btn');
-  const statusEl = shadow.getElementById('li-status');
+    const styleLink = document.createElement('link');
+    styleLink.rel  = 'stylesheet';
+    styleLink.href = styleHref;
+    shadow.appendChild(styleLink);
 
-  // ── Add to sheet ────────────────────────────────────────────────────────
-  addBtn.addEventListener('click', async () => {
-    const info = extractLinkedInJobInfo();
-    if (!info.jobTitle && !info.company) {
-      setStatus('Could not read this job — try again in a moment', true);
-      return;
+    const tpl = document.createElement('div');
+    tpl.innerHTML = panelHtmlText.trim();
+    shadow.appendChild(tpl.firstElementChild);
+
+    companyLink.insertAdjacentElement('afterend', host);
+
+    const addBtn   = shadow.getElementById('li-add-btn');
+    const statusEl = shadow.getElementById('li-status');
+
+    addBtn.addEventListener('click', async () => {
+      const info = extractLinkedInJobInfo();
+      if (!info.jobTitle && !info.company) {
+        setStatus('Could not read this job — try again in a moment', true);
+        return;
+      }
+
+      addBtn.disabled = true;
+      setStatus('Saving…');
+      try {
+        await appendApplicationRow(info.company, info.jobTitle, info.jobUrl);
+        addBtn.textContent = '✓ Added';
+        setStatus('Saved to sheet');
+      } catch (err) {
+        addBtn.disabled = false;
+        setStatus(`Save failed: ${err.message}`, true);
+      }
+    });
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle('error', isError);
     }
-
-    addBtn.disabled = true;
-    setStatus('Saving…');
-    try {
-      await appendApplicationRow(info.company, info.jobTitle, info.jobUrl);
-      addBtn.textContent = '✓ Added';
-      setStatus('Saved to sheet');
-    } catch (err) {
-      addBtn.disabled = false;
-      setStatus(`Save failed: ${err.message}`, true);
-    }
-  });
-
-  function setStatus(message, isError = false) {
-    statusEl.textContent = message;
-    statusEl.classList.toggle('error', isError);
   }
 
-  // ── Reset on job navigation ─────────────────────────────────────────────
-  // LinkedIn is a single-page app — clicking through job listings changes
-  // the URL without reloading the page, so this content script only runs
-  // once per browser session. Poll the URL to detect when the visible job
-  // changes and reset the button so it doesn't still say "Added" for a
-  // different job.
-  let lastUrl = null;
-  function resetForCurrentJob() {
-    if (location.href === lastUrl) return;
-    lastUrl = location.href;
-    addBtn.disabled    = false;
-    addBtn.textContent = '+ Add to Job Logger';
-    setStatus('');
+  // LinkedIn is a single-page app — clicking through job listings swaps in a
+  // new top card (including a brand-new company-name link node) without
+  // reloading the page, so this content script only runs once per browser
+  // session. Poll for a new company link and re-attach the button next to it
+  // whenever the visible job changes.
+  function tick() {
+    const companyLink = document.querySelector('a[href*="/company/"]');
+    if (companyLink && companyLink !== lastCompanyLink) {
+      lastCompanyLink = companyLink;
+      attachButton(companyLink);
+    }
   }
-  resetForCurrentJob();
-  setInterval(resetForCurrentJob, 1000);
+  tick();
+  setInterval(tick, 1000);
 })();

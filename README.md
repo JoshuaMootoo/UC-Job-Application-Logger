@@ -130,7 +130,7 @@ until you actually apply and use the UC panel above).
 **While viewing the listing:**
 
 1. Open any `linkedin.com/jobs/view/...` page.
-2. A **+ Add to Job Logger** button appears in the bottom-right corner.
+2. A **+ Add to Job Logger** button appears inline, right next to the company name.
 3. Click it — it reads the job title/company straight off the page and adds
    a row to your sheet. The button flips to **✓ Added**; it resets
    automatically if you click through to a different listing.
