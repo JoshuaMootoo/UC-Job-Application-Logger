@@ -131,11 +131,17 @@ is appended with today's date, the company, job title and link.
 
 **While viewing the listing:**
 
-1. Open any `linkedin.com/jobs/view/...` or `uk.indeed.com/viewjob...` page.
+1. Open any `linkedin.com/jobs/view/...` page, a LinkedIn job search page
+   (`linkedin.com/jobs/search/...` or `.../search-results/...`), or a
+   `uk.indeed.com/viewjob...` page.
 2. A **+ Add to Job Logger** button appears inline, right next to the company name.
 3. Click it — it reads the job title/company straight off the page and adds
    a row to your sheet. The button flips to **✓ Added**; it resets
    automatically if you click through to a different listing.
+
+On the LinkedIn/Indeed search-results split view (a results list next to a
+job detail pane), the button reads whichever job is currently open in the
+detail pane, not the list.
 
 **From anywhere, by pasting a link:**
 
@@ -194,7 +200,10 @@ button and the popup:
    `linkedin-selectors.js` — it tries an `<h1>` near the company link first,
    then falls back to the paragraph right before the "posted · applicants"
    line (LinkedIn's current layout has no heading tag for the title at all) —
-   and update whichever step no longer matches.
+   and update whichever step no longer matches. If the button picks up the
+   wrong job on the search-results split view, check `findLinkedInCompanyLink()`
+   in the same file — it scopes to a container matching `[class*="job-details"]`
+   / `[class*="jobs-details"]` to prefer the detail pane over the results list.
 4. Reload the extension in `chrome://extensions` and refresh the LinkedIn page.
 
 **Indeed (`indeed-selectors.js`):**

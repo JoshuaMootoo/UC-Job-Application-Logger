@@ -29,7 +29,10 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["*://*.linkedin.com/jobs/view/*"],
+      "matches": [
+        "*://*.linkedin.com/jobs/view/*",
+        "*://*.linkedin.com/jobs/search*"
+      ],
       "js": ["config.js", "linkedin-selectors.js", "sheets.js", "linkedin-content.js"],
       "run_at": "document_idle"
     },

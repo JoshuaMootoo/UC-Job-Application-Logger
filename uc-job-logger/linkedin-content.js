@@ -1,5 +1,7 @@
 // ─── UC Job Logger — LinkedIn Content Script ──────────────────────────────
-// Injected into linkedin.com/jobs/view/* pages at document_idle.
+// Injected into linkedin.com job pages at document_idle — both a dedicated
+// /jobs/view/... page and the split search-results view (list + detail
+// pane at once).
 // Loaded after: config.js → linkedin-selectors.js → sheets.js → this file.
 //
 // Shows a small "+ Add to Job Logger" button inline, right next to the
@@ -73,10 +75,12 @@
   // LinkedIn is a single-page app — clicking through job listings swaps in a
   // new top card (including a brand-new company-name link node) without
   // reloading the page, so this content script only runs once per browser
-  // session. Poll for a new company link and re-attach the button next to it
-  // whenever the visible job changes.
+  // session. Poll for a new company link (findLinkedInCompanyLink, in
+  // linkedin-selectors.js, scopes to the detail pane on the search-results
+  // split view so it doesn't pick up a job from the results list instead)
+  // and re-attach the button next to it whenever the visible job changes.
   function tick() {
-    const companyLink = document.querySelector('a[href*="/company/"]');
+    const companyLink = findLinkedInCompanyLink();
     if (companyLink && companyLink !== lastCompanyLink) {
       lastCompanyLink = companyLink;
       attachButton(companyLink);

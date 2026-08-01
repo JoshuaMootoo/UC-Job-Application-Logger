@@ -1,6 +1,9 @@
 // ─── LinkedIn Job Page Extraction ─────────────────────────────────────────
 // Reads the job title, company and canonical URL straight out of a rendered
-// LinkedIn job page (linkedin.com/jobs/view/...). Used two ways:
+// LinkedIn job page — either a dedicated linkedin.com/jobs/view/... page, or
+// the split search-results view (linkedin.com/jobs/search.../
+// jobs/search-results/...) where a results list and a job detail pane are
+// both on screen at once. Used two ways:
 //   1. Loaded directly as a content script alongside linkedin-content.js,
 //      which calls extractLinkedInJobInfo() on the page you're viewing.
 //   2. Injected on demand by background.js into a hidden background tab when
@@ -10,12 +13,26 @@
 // LinkedIn's current job page layout doesn't use a real <h1> for the title —
 // it's a plain <p> with only auto-generated/hashed class names, so there's
 // no stable class or tag to select it by directly. If extraction starts
-// coming back empty, open a /jobs/view/ page, inspect the job title element
-// and the company link near it in DevTools, and update the logic below.
+// coming back empty, open a job page, inspect the job title element and the
+// company link near it in DevTools, and update the logic below.
+
+// Finds the company link for the job currently being viewed. On the
+// search-results split view, the page has both a results LIST and a detail
+// PANE at once — each list item also links to a company, so a plain
+// page-wide query would grab whichever job happens to be listed first
+// instead of the one open in the detail pane. Scope to the detail pane
+// container when one is present; fall back to a page-wide search (correct
+// on a dedicated /jobs/view/ page, which has no competing list) otherwise.
+function findLinkedInCompanyLink() {
+  const detailPane = document.querySelector(
+    '[class*="jobs-details" i], [class*="job-details" i], [data-testid*="job-details" i]'
+  );
+  return detailPane?.querySelector('a[href*="/company/"]')
+      || document.querySelector('a[href*="/company/"]');
+}
 
 function extractLinkedInJobInfo() {
-  // The company name is normally rendered as a link to /company/... near the title.
-  const companyLink = document.querySelector('a[href*="/company/"]');
+  const companyLink = findLinkedInCompanyLink();
   let   company      = (companyLink?.textContent || '').trim();
 
   let jobTitle = '';
