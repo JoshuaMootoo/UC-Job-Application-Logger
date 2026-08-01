@@ -3,8 +3,8 @@
 A Chrome extension that reads your job applications from a Google Sheet and
 injects a floating panel into Universal Credit journal pages so you can
 copy field values or auto-fill the journal entry form with one click. It also
-lets you log a job straight from LinkedIn — either with a button while
-you're viewing the listing, or by pasting a link into the toolbar popup.
+lets you log a job straight from LinkedIn or Indeed — either with a button
+while you're viewing the listing, or by pasting a link into the toolbar popup.
 
 ---
 
@@ -22,7 +22,11 @@ uc-job-logger/
 ├── linkedin-content.js    Injected into LinkedIn job pages — "Add to Job Logger" button
 ├── linkedin-panel.html    LinkedIn button markup (loaded into a shadow DOM)
 ├── linkedin-panel.css     LinkedIn button styles (scoped inside the shadow DOM)
-├── popup.html             Toolbar popup — paste a LinkedIn link from anywhere
+├── indeed-selectors.js    Reads job title/company/URL off a rendered Indeed job page
+├── indeed-content.js      Injected into Indeed job pages — "Add to Job Logger" button
+├── indeed-panel.html      Indeed button markup (loaded into a shadow DOM)
+├── indeed-panel.css       Indeed button styles (scoped inside the shadow DOM)
+├── popup.html             Toolbar popup — paste a LinkedIn or Indeed link from anywhere
 ├── popup.js               Popup logic — triggers the background-tab scrape and saves
 ├── popup.css              Popup styles
 ├── background.js          Service worker — writes to Sheets and scrapes pasted links
@@ -93,8 +97,8 @@ The extension expects columns in this exact order:
 
 Row 1 should be a header row — it is skipped automatically.
 
-Rows added via the LinkedIn button/popup set column A to the date you added
-the listing — edit it later if the date you actually apply differs.
+Rows added via the LinkedIn/Indeed button/popup set column A to the date you
+added the listing — edit it later if the date you actually apply differs.
 
 ### 5. Load the extension in Chrome
 
@@ -120,14 +124,14 @@ the listing — edit it later if the date you actually apply differs.
 
 ---
 
-## Adding a job from LinkedIn
+## Adding a job from LinkedIn or Indeed
 
-There are two ways to log a job you found on LinkedIn — a new row is
-appended with today's date, the company, job title and link.
+There are two ways to log a job you found on LinkedIn or Indeed — a new row
+is appended with today's date, the company, job title and link.
 
 **While viewing the listing:**
 
-1. Open any `linkedin.com/jobs/view/...` page.
+1. Open any `linkedin.com/jobs/view/...` or `uk.indeed.com/viewjob...` page.
 2. A **+ Add to Job Logger** button appears inline, right next to the company name.
 3. Click it — it reads the job title/company straight off the page and adds
    a row to your sheet. The button flips to **✓ Added**; it resets
@@ -136,11 +140,12 @@ appended with today's date, the company, job title and link.
 **From anywhere, by pasting a link:**
 
 1. Click the extension's icon in the toolbar.
-2. Paste a LinkedIn job URL and click **Fetch**.
+2. Paste a LinkedIn or Indeed job URL and click **Fetch**.
 3. The extension briefly opens the link in a background tab (using your
-   logged-in LinkedIn session — a plain background fetch gets redirected to
-   a generic search page instead of the real posting, so this is the
-   reliable way) then closes it and fills in the Company / Job title fields.
+   real logged-in session/cookies — a plain background fetch gets
+   blocked/redirected on both sites instead of returning the real posting,
+   so this is the reliable way) then closes it and fills in the Company / Job
+   title fields.
 4. Check the fields (edit them if anything looks off) and click **Add to sheet**.
 
 ---
@@ -175,24 +180,38 @@ const SELECTORS = {
 
 ---
 
-## Updating LinkedIn extraction if it stops working
+## Updating LinkedIn/Indeed extraction if it stops working
 
-LinkedIn's markup changes over time, which can break the job title/company
-extraction. The logic lives in one place, `linkedin-selectors.js`, used by
-both the on-page button and the popup:
+Both sites' markup changes over time, which can break the job title/company
+extraction. Each site's logic lives in one file, used by both its on-page
+button and the popup:
+
+**LinkedIn (`linkedin-selectors.js`):**
 
 1. Open a `linkedin.com/jobs/view/...` page and press **F12**.
 2. Use the inspector cursor to click the job title and the company name link.
-3. Compare what you see against the selectors in `extractLinkedInJobInfo()`
-   in `linkedin-selectors.js` (currently: the page's `h1` for the title, and
-   the nearest `a[href*="/company/"]` for the company) and update them.
+3. Compare what you see against `extractLinkedInJobInfo()` in
+   `linkedin-selectors.js` — it tries an `<h1>` near the company link first,
+   then falls back to the paragraph right before the "posted · applicants"
+   line (LinkedIn's current layout has no heading tag for the title at all) —
+   and update whichever step no longer matches.
 4. Reload the extension in `chrome://extensions` and refresh the LinkedIn page.
 
-If you already had `apps-script.js` deployed from before this feature was
-added, paste the updated file back into your Sheet's Apps Script editor and
-create a new deployment (**Deploy → Manage deployments → edit → New
-version**) so it picks up the row-append support — otherwise "Add to sheet"
-will fail.
+**Indeed (`indeed-selectors.js`):**
+
+1. Open a `uk.indeed.com/viewjob?jk=...` page and press **F12**.
+2. Use the inspector cursor to click the job title and the company name.
+3. Compare what you see against `extractIndeedJobInfo()` in
+   `indeed-selectors.js` (currently: `[data-testid="jobsearch-JobInfoHeader-title"]`
+   for the title and `[data-testid="inlineHeader-companyName"]` for the
+   company) and update the selectors.
+4. Reload the extension in `chrome://extensions` and refresh the Indeed page.
+
+If you already had `apps-script.js` deployed from before the LinkedIn/Indeed
+feature was added, paste the updated file back into your Sheet's Apps Script
+editor and create a new deployment (**Deploy → Manage deployments → edit →
+New version**) so it picks up the row-append support — otherwise "Add to
+sheet" will fail.
 
 ---
 
@@ -205,9 +224,9 @@ will fail.
 | "Sheets API returned 404" | Wrong `SHEET_ID` or `SHEET_TAB` | Double-check `config.js` values |
 | Auto-fill fills 0 fields | Form field IDs have changed | Follow "Updating selectors" above |
 | Copied value is empty | Data missing in that sheet cell | Check the sheet row |
-| LinkedIn button/popup fields come back empty | LinkedIn markup changed, or you're not logged in to LinkedIn in this Chrome profile | Log in to LinkedIn; follow "Updating LinkedIn extraction" above |
-| Popup "Fetch" times out | LinkedIn page took too long to load, or the link isn't a job page | Re-check the URL is a `linkedin.com/jobs/view/...` link and try again |
-| "Add to sheet" fails after upgrading | Apps Script deployment predates the appendRow support | Redeploy `apps-script.js` — see "Updating LinkedIn extraction" above |
+| LinkedIn/Indeed button/popup fields come back empty | Site markup changed, or you're not logged in to that site in this Chrome profile | Log in to the site; follow "Updating LinkedIn/Indeed extraction" above |
+| Popup "Fetch" times out | The job page took too long to load, or the link isn't a job page | Re-check the URL is a `linkedin.com/jobs/view/...` or `uk.indeed.com/viewjob...` link and try again |
+| "Add to sheet" fails after upgrading | Apps Script deployment predates the appendRow support | Redeploy `apps-script.js` — see "Updating LinkedIn/Indeed extraction" above |
 
 ---
 
@@ -216,7 +235,8 @@ will fail.
 | Permission | Why |
 |------------|-----|
 | `storage` | Remembers whether the panel is collapsed |
-| `scripting` | Lets the background worker read job details out of a background LinkedIn tab when you paste a link into the popup |
+| `scripting` | Lets the background worker read job details out of a background LinkedIn/Indeed tab when you paste a link into the popup |
 | Host permission: `*.universal-credit.service.gov.uk` | Allows the content script to run and lets the panel read the UC page DOM for auto-fill |
 | Host permission: `sheets.googleapis.com` | Allows `fetch()` calls to the Sheets API v4 |
 | Host permission: `linkedin.com` | Lets the "Add to Job Logger" button run on job pages, and lets the background worker open/read a pasted link |
+| Host permission: `uk.indeed.com` | Lets the "Add to Job Logger" button run on job pages, and lets the background worker open/read a pasted link |

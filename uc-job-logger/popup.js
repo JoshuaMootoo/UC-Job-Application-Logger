@@ -1,9 +1,9 @@
-// ─── Add-job-from-LinkedIn popup ───────────────────────────────────────────
-// Lets you paste a LinkedIn job link from anywhere (not just while browsing
-// LinkedIn) and log it to the sheet. Fetching the URL directly would get
-// redirected to a generic LinkedIn search page instead of the real posting,
-// so "Fetch" asks background.js to open the link in a hidden tab (using your
-// real logged-in session) and read the rendered page instead.
+// ─── Add-job-from-LinkedIn-or-Indeed popup ─────────────────────────────────
+// Lets you paste a LinkedIn or Indeed job link from anywhere (not just while
+// browsing that site) and log it to the sheet. Fetching the URL directly
+// would get blocked/redirected instead of returning the real posting, so
+// "Fetch" asks background.js to open the link in a hidden tab (using your
+// real session/cookies) and read the rendered page instead.
 
 const linkInput     = document.getElementById('link-input');
 const fetchBtn      = document.getElementById('fetch-btn');
@@ -16,16 +16,17 @@ const statusMsg     = document.getElementById('status-msg');
 let currentJobUrl = '';
 
 fetchBtn.addEventListener('click', async () => {
-  const url = linkInput.value.trim();
-  if (!isLinkedInJobUrl(url)) {
-    setStatus('Paste a linkedin.com/jobs/... link', true);
+  const url  = linkInput.value.trim();
+  const site = detectSite(url);
+  if (!site) {
+    setStatus('Paste a linkedin.com/jobs/... or uk.indeed.com job link', true);
     return;
   }
 
   fetchBtn.disabled = true;
   setStatus('Opening job page…');
   try {
-    const info = await scrapeLinkedInJob(url);
+    const info = await scrapeJobPage(url, site);
     currentJobUrl = info.jobUrl || url;
     employerInput.value = info.company  || '';
     jobTitleInput.value = info.jobTitle || '';
@@ -65,20 +66,28 @@ saveBtn.addEventListener('click', async () => {
   }
 });
 
-function isLinkedInJobUrl(url) {
+// Identifies which site a pasted URL belongs to, so the right extraction
+// logic gets injected into the background tab. Returns null if neither matches.
+function detectSite(url) {
   try {
     const u = new URL(url);
-    return /(^|\.)linkedin\.com$/.test(u.hostname) && u.pathname.includes('/jobs/');
+    if (/(^|\.)linkedin\.com$/.test(u.hostname) && u.pathname.includes('/jobs/')) {
+      return { selectorsFile: 'linkedin-selectors.js', extractFnName: 'extractLinkedInJobInfo' };
+    }
+    if (/(^|\.)indeed\.com$/.test(u.hostname) && (u.pathname.includes('/viewjob') || u.pathname.includes('/jobs'))) {
+      return { selectorsFile: 'indeed-selectors.js', extractFnName: 'extractIndeedJobInfo' };
+    }
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 // Delegates to background.js, which opens the URL in a hidden tab (so it
-// loads with the user's real LinkedIn session) and reads the rendered page.
-function scrapeLinkedInJob(url) {
+// loads with the user's real session) and reads the rendered page.
+function scrapeJobPage(url, { selectorsFile, extractFnName }) {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ action: 'scrapeLinkedInJob', url }, response => {
+    chrome.runtime.sendMessage({ action: 'scrapeJobPage', url, selectorsFile, extractFnName }, response => {
       if (chrome.runtime.lastError) {
         reject(new Error(chrome.runtime.lastError.message));
       } else if (response?.error) {

@@ -4,10 +4,10 @@
 // The background worker is used because content scripts cannot make
 // cross-origin fetch requests.
 //
-// Also handles scrapeLinkedInJob: opens a pasted LinkedIn job URL in a
-// background tab (so it loads with the user's real logged-in session —
-// a plain fetch() gets redirected to a generic search page instead of the
-// actual posting), reads the rendered page, then closes the tab.
+// Also handles scrapeJobPage: opens a pasted LinkedIn or Indeed job URL in a
+// background tab (so it loads with the user's real session/cookies — a
+// plain fetch() gets blocked/redirected by both sites instead of returning
+// the actual posting), reads the rendered page, then closes the tab.
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'writeCell') {
@@ -24,8 +24,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
-  if (message.action === 'scrapeLinkedInJob') {
-    scrapeLinkedInJob(message.url)
+  if (message.action === 'scrapeJobPage') {
+    scrapeJobPage(message.url, message.selectorsFile, message.extractFnName)
       .then(info => sendResponse({ ok: true, info }))
       .catch(err => sendResponse({ error: err.message }));
     return true;
@@ -53,20 +53,23 @@ async function postToAppsScript(payload, appsScriptUrl) {
   return json;
 }
 
-// Opens `url` in a hidden background tab, waits for it to render, runs
-// extractLinkedInJobInfo() (defined in linkedin-selectors.js) inside it, then
-// closes the tab and returns the extracted { jobTitle, company, jobUrl }.
-async function scrapeLinkedInJob(url) {
+// Opens `url` in a hidden background tab, waits for it to render, injects
+// `selectorsFile` (linkedin-selectors.js or indeed-selectors.js) and calls
+// the extraction function it defines (by name, since executeScript's `func`
+// can't directly reference a function from another file), then closes the
+// tab and returns the extracted { jobTitle, company, jobUrl }.
+async function scrapeJobPage(url, selectorsFile, extractFnName) {
   const tab = await chrome.tabs.create({ url, active: false });
   try {
     await waitForTabLoad(tab.id);
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      files:  ['linkedin-selectors.js'],
+      files:  [selectorsFile],
     });
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func:   () => extractLinkedInJobInfo(),
+      func:   (fnName) => window[fnName](),
+      args:   [extractFnName],
     });
     return result;
   } finally {
@@ -74,14 +77,14 @@ async function scrapeLinkedInJob(url) {
   }
 }
 
-// Resolves once the tab finishes loading. LinkedIn renders job details
+// Resolves once the tab finishes loading. Both sites render job details
 // client-side after the page "completes", so we wait a little longer on
 // top of the load event before reading the DOM.
 function waitForTabLoad(tabId, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       chrome.tabs.onUpdated.removeListener(listener);
-      reject(new Error('Timed out waiting for the LinkedIn page to load'));
+      reject(new Error('Timed out waiting for the job page to load'));
     }, timeoutMs);
 
     function listener(id, info) {

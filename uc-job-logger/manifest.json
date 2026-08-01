@@ -13,12 +13,13 @@
     "https://sheets.googleapis.com/*",
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*",
-    "*://*.linkedin.com/*"
+    "*://*.linkedin.com/*",
+    "*://uk.indeed.com/*"
   ],
 
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Add job from LinkedIn"
+    "default_title": "Add job from LinkedIn or Indeed"
   },
 
   "content_scripts": [
@@ -31,6 +32,11 @@
       "matches": ["*://*.linkedin.com/jobs/view/*"],
       "js": ["config.js", "linkedin-selectors.js", "sheets.js", "linkedin-content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://uk.indeed.com/viewjob*", "*://uk.indeed.com/jobs*"],
+      "js": ["config.js", "indeed-selectors.js", "sheets.js", "indeed-content.js"],
+      "run_at": "document_idle"
     }
   ],
 
@@ -42,6 +48,10 @@
     {
       "resources": ["linkedin-panel.html", "linkedin-panel.css"],
       "matches": ["*://*.linkedin.com/*"]
+    },
+    {
+      "resources": ["indeed-panel.html", "indeed-panel.css"],
+      "matches": ["*://uk.indeed.com/*"]
     }
   ],
 
