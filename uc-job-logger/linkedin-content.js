@@ -57,7 +57,7 @@
       addBtn.disabled = true;
       setStatus('Saving…');
       try {
-        await appendApplicationRow(info.company, info.jobTitle, info.jobUrl);
+        await appendApplicationRow(info.company, info.jobTitle, info.jobUrl, info.datePosted);
         addBtn.textContent = '✓ Added';
         setStatus('Saved to sheet');
       } catch (err) {

@@ -13,7 +13,8 @@ const jobTitleInput = document.getElementById('jobtitle-input');
 const saveBtn       = document.getElementById('save-btn');
 const statusMsg     = document.getElementById('status-msg');
 
-let currentJobUrl = '';
+let currentJobUrl    = '';
+let currentDatePosted = '';
 
 fetchBtn.addEventListener('click', async () => {
   const url  = linkInput.value.trim();
@@ -27,13 +28,15 @@ fetchBtn.addEventListener('click', async () => {
   setStatus('Opening job page…');
   try {
     const info = await scrapeJobPage(url, site);
-    currentJobUrl = info.jobUrl || url;
+    currentJobUrl      = info.jobUrl || url;
+    currentDatePosted  = info.datePosted || '';
     employerInput.value = info.company  || '';
     jobTitleInput.value = info.jobTitle || '';
     fields.classList.remove('hidden');
     setStatus(info.company || info.jobTitle ? 'Review and save' : 'Could not auto-detect — fill in manually');
   } catch (err) {
-    currentJobUrl = url;
+    currentJobUrl     = url;
+    currentDatePosted = '';
     fields.classList.remove('hidden');
     setStatus(`${err.message} — fill in manually`, true);
   } finally {
@@ -52,12 +55,13 @@ saveBtn.addEventListener('click', async () => {
   saveBtn.disabled = true;
   setStatus('Saving…');
   try {
-    await appendApplicationRow(employer, jobTitle, currentJobUrl);
+    await appendApplicationRow(employer, jobTitle, currentJobUrl, currentDatePosted);
     setStatus('Added to sheet ✓');
     linkInput.value = '';
     employerInput.value = '';
     jobTitleInput.value = '';
-    currentJobUrl = '';
+    currentJobUrl     = '';
+    currentDatePosted = '';
     fields.classList.add('hidden');
   } catch (err) {
     setStatus(`Save failed: ${err.message}`, true);

@@ -93,12 +93,17 @@ The extension expects columns in this exact order:
 | B | Employer or Agency | `Acme Ltd` |
 | C | Job Title | `Software Engineer` |
 | D | Job URL | `https://example.com/job/123` |
-| E | Application Method | `LinkedIn` |
+| E | Status (Applied / Successful / Unsuccessful) | `Applied` |
+| F | Added To UC Site (`TRUE` once auto-filled and submitted) | `TRUE` |
+| G | Outcome Updated (`TRUE` once Successful/Unsuccessful is set on the UC site) | `TRUE` |
+| H | Date Posted — when the listing was posted; informational only, never read by the UC auto-fill | `1 week ago` |
 
 Row 1 should be a header row — it is skipped automatically.
 
 Rows added via the LinkedIn/Indeed button/popup set column A to the date you
 added the listing — edit it later if the date you actually apply differs.
+Column H is filled in automatically for LinkedIn (parsed from the listing's
+"posted X ago" text); Indeed doesn't support this yet, so it's left blank there.
 
 ### 5. Load the extension in Chrome
 
@@ -127,7 +132,8 @@ added the listing — edit it later if the date you actually apply differs.
 ## Adding a job from LinkedIn or Indeed
 
 There are two ways to log a job you found on LinkedIn or Indeed — a new row
-is appended with today's date, the company, job title and link.
+is appended with today's date, the company, job title and link (plus, for
+LinkedIn, when the listing was posted — see column H above).
 
 **While viewing the listing:**
 
@@ -204,6 +210,9 @@ button and the popup:
    wrong job on the search-results split view, check `findLinkedInCompanyLink()`
    in the same file — it scopes to a container matching `[class*="job-details"]`
    / `[class*="jobs-details"]` to prefer the detail pane over the results list.
+   The same "posted · applicants" line is also where column H's Date Posted
+   is pulled from — it picks out whichever segment of that line contains the
+   word "ago", so it only needs updating if LinkedIn changes that wording.
 4. Reload the extension in `chrome://extensions` and refresh the LinkedIn page.
 
 **Indeed (`indeed-selectors.js`):**

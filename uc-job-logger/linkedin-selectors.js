@@ -35,6 +35,17 @@ function extractLinkedInJobInfo() {
   const companyLink = findLinkedInCompanyLink();
   let   company      = (companyLink?.textContent || '').trim();
 
+  // Find the "<location> · <posted> · <n> applicants" paragraph once — it's
+  // used both as a title-fallback anchor below and to pull out the "posted"
+  // text (e.g. "1 week ago") for the sheet's Date Posted column.
+  let metaP      = null;
+  let metaScope  = companyLink?.parentElement;
+  for (let i = 0; i < 10 && metaScope && !metaP; i++) {
+    metaP = Array.from(metaScope.querySelectorAll('p'))
+      .find(p => /\bago\b/i.test(p.textContent) && /applicant/i.test(p.textContent));
+    if (!metaP) metaScope = metaScope.parentElement;
+  }
+
   let jobTitle = '';
 
   // Try 1: some LinkedIn layouts still use a real <h1> for the title,
@@ -46,22 +57,12 @@ function extractLinkedInJobInfo() {
   }
 
   // Try 2: the current layout has no heading tag at all — the title is a
-  // plain <p> immediately before the "<location> · <posted> · <n> applicants"
-  // line. That line's wording is stable even though its classes aren't, so
-  // find it by text and take the paragraph right before it.
-  if (!jobTitle) {
-    let scope = companyLink?.parentElement;
-    let metaP = null;
-    for (let i = 0; i < 10 && scope && !metaP; i++) {
-      metaP = Array.from(scope.querySelectorAll('p'))
-        .find(p => /\bago\b/i.test(p.textContent) && /applicant/i.test(p.textContent));
-      if (!metaP) scope = scope.parentElement;
-    }
-    if (metaP) {
-      const paragraphs = Array.from(scope.querySelectorAll('p'));
-      const idx = paragraphs.indexOf(metaP);
-      if (idx > 0) jobTitle = paragraphs[idx - 1].textContent.trim();
-    }
+  // plain <p> immediately before the metaP line found above. That line's
+  // wording is stable even though its classes aren't.
+  if (!jobTitle && metaP) {
+    const paragraphs = Array.from(metaScope.querySelectorAll('p'));
+    const idx = paragraphs.indexOf(metaP);
+    if (idx > 0) jobTitle = paragraphs[idx - 1].textContent.trim();
   }
 
   // Try 3: the page's first <h1>, whatever that turns out to be.
@@ -81,10 +82,27 @@ function extractLinkedInJobInfo() {
     }
   }
 
+  // A "Verified job" listing renders the title twice in the DOM — once with
+  // a "(Verified job)" suffix for screen readers, once plainly for display —
+  // and textContent picks up both. Strip the annotation and collapse an
+  // exact repeat so the sheet gets a clean title either way.
+  jobTitle = cleanLinkedInJobTitle(jobTitle);
+
+  // Date Posted: metaP's text is "<location> · <posted> · <n> applicants" —
+  // pick out the one segment that actually says "ago" rather than splitting
+  // on "·" (which would also catch the location/applicant-count segments).
+  let datePosted = '';
+  if (metaP) {
+    const segments = Array.from(metaP.querySelectorAll('span'))
+      .map(s => s.textContent.trim())
+      .filter(Boolean);
+    datePosted = segments.find(s => /\bago\b/i.test(s)) || '';
+  }
+
   const canonical = document.querySelector('link[rel="canonical"]')?.href;
   const jobUrl    = cleanLinkedInUrl(canonical || location.href);
 
-  return { jobTitle, company, jobUrl };
+  return { jobTitle, company, jobUrl, datePosted };
 }
 
 // Strips all query/tracking parameters from a LinkedIn job URL — the numeric
@@ -96,4 +114,14 @@ function cleanLinkedInUrl(url) {
   } catch {
     return url;
   }
+}
+
+// Removes the "(Verified job)" screen-reader annotation and collapses an
+// exact back-to-back repeat of the title (both artifacts of LinkedIn
+// rendering a verified listing's title twice in the DOM).
+function cleanLinkedInJobTitle(title) {
+  let t = title.replace(/\s*\(Verified job\)\s*/gi, ' ').trim();
+  const dedup = t.match(/^(.+?)\s*\1$/);
+  if (dedup) t = dedup[1];
+  return t.trim();
 }

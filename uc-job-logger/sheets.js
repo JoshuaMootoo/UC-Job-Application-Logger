@@ -11,6 +11,8 @@
 //   E – Status           (Applied / Successful / Unsuccessful — written by extension)
 //   F – Added To UC Site (TRUE when the entry has been auto-filled and submitted)
 //   G – Outcome Updated  (TRUE when Unsuccessful/Successful has been set on the UC site)
+//   H – Date Posted      (when the listing was posted, e.g. "1 week ago" —
+//                          informational only; never read by the UC auto-fill)
 
 async function fetchRecentApplications() {
   // Fetch all rows from columns A–G (row 1 is the header).
@@ -85,17 +87,20 @@ function markOutcomeUpdated(sheetRow) {
 }
 
 // ── Append a new row ─────────────────────────────────────────────────────────
-// Used by the "Add job from LinkedIn" feature (popup.js and linkedin-content.js)
-// to log a job that has no existing sheet row yet. Date Applied (column A) is
-// set to today, matching the DD/MM/YYYY format used everywhere else.
-function appendApplicationRow(employer, jobTitle, jobUrl) {
+// Used by the "Add job from LinkedIn/Indeed" feature (popup.js and
+// linkedin-content.js/indeed-content.js) to log a job that has no existing
+// sheet row yet. Date Applied (column A) is set to today, matching the
+// DD/MM/YYYY format used everywhere else. datePosted (column H) is purely
+// informational — it's never read back by the UC auto-fill or status logic,
+// which only ever touch columns A–G.
+function appendApplicationRow(employer, jobTitle, jobUrl, datePosted = '') {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
       {
         action:       'appendRow',
         appsScriptUrl: APPS_SCRIPT_URL,
         sheetTab:      SHEET_TAB,
-        values:        [todayFormatted(), employer, jobTitle, jobUrl],
+        values:        [todayFormatted(), employer, jobTitle, jobUrl, '', '', '', datePosted],
       },
       response => {
         if (chrome.runtime.lastError) {
