@@ -42,7 +42,7 @@ function extractLinkedInJobInfo() {
   let metaScope  = companyLink?.parentElement;
   for (let i = 0; i < 10 && metaScope && !metaP; i++) {
     metaP = Array.from(metaScope.querySelectorAll('p'))
-      .find(p => /\bago\b/i.test(p.textContent) && /applicant/i.test(p.textContent));
+      .find(isLinkedInMetaLine);
     if (!metaP) metaScope = metaScope.parentElement;
   }
 
@@ -59,10 +59,33 @@ function extractLinkedInJobInfo() {
   // Try 2: the current layout has no heading tag at all — the title is a
   // plain <p> immediately before the metaP line found above. That line's
   // wording is stable even though its classes aren't.
+  // Walks back past any empty <p>s or one that's just the company name.
   if (!jobTitle && metaP) {
     const paragraphs = Array.from(metaScope.querySelectorAll('p'));
-    const idx = paragraphs.indexOf(metaP);
-    if (idx > 0) jobTitle = paragraphs[idx - 1].textContent.trim();
+    for (let i = paragraphs.indexOf(metaP) - 1; i >= 0 && !jobTitle; i--) {
+      const text = paragraphs[i].textContent.trim();
+      if (text && text !== company) jobTitle = text;
+    }
+  }
+
+  // Try 2b: the title in the top card is usually a link to the job itself
+  // (/jobs/view/<id>). On the split search view, match the open job's id
+  // (?currentJobId=...) so we don't grab a different job from the list.
+  if (!jobTitle) {
+    const jobId = new URL(location.href).searchParams.get('currentJobId')
+               || (location.pathname.match(/\/jobs\/view\/(\d+)/) || [])[1];
+    const detailPane = document.querySelector(
+      '[class*="jobs-details" i], [class*="job-details" i], [data-testid*="job-details" i]'
+    );
+    const candidates = [
+      jobId && detailPane?.querySelector(`a[href*="/jobs/view/${jobId}"]`),
+      detailPane?.querySelector('a[href*="/jobs/view/"]'),
+      jobId && document.querySelector(`a[href*="/jobs/view/${jobId}"]`),
+    ];
+    for (const a of candidates) {
+      const text = (a?.textContent || '').trim();
+      if (text) { jobTitle = text; break; }
+    }
   }
 
   // Try 3: the page's first <h1>, whatever that turns out to be.
@@ -79,6 +102,14 @@ function extractLinkedInJobInfo() {
     if (match) {
       company  = company  || match[1].trim();
       jobTitle = jobTitle || match[2].trim();
+    } else {
+      // Current format: "Job Title | Company | LinkedIn" (sometimes prefixed
+      // with a "(3) " notification count).
+      const m = title.replace(/^\(\d+\)\s*/, '').match(/^(.*?)\s*\|\s*(.*?)\s*\|\s*LinkedIn/i);
+      if (m) {
+        jobTitle = jobTitle || m[1].trim();
+        company  = company  || m[2].trim();
+      }
     }
   }
 
@@ -103,6 +134,14 @@ function extractLinkedInJobInfo() {
   const jobUrl    = cleanLinkedInUrl(canonical || location.href);
 
   return { jobTitle, company, jobUrl, datePosted };
+}
+
+// True for the "<location> · <posted> · <n> applicants" line under the
+// title. LinkedIn words the last part a few ways ("50 applicants", "Over 100
+// people clicked apply", ...), so only require the "ago" plus one of those.
+function isLinkedInMetaLine(p) {
+  const text = p.textContent;
+  return /\bago\b/i.test(text) && /applicant|clicked apply|people|·/i.test(text);
 }
 
 // Strips all query/tracking parameters from a LinkedIn job URL — the numeric
