@@ -68,6 +68,25 @@ function extractLinkedInJobInfo() {
     }
   }
 
+  // Try 2a: no meta line found at all — take the first <p> that comes after
+  // the company link in the top card (the title sits just below it), as
+  // long as it isn't the company name or a "·"-separated info line.
+  if (!jobTitle && companyLink) {
+    let scope = companyLink.parentElement;
+    for (let i = 0; i < 6 && scope && !jobTitle; i++) {
+      const next = Array.from(scope.querySelectorAll('p')).find(p => {
+        const text = p.textContent.trim();
+        return text
+            && text !== company
+            && !text.includes('·')
+            && !isLinkedInMetaLine(p)
+            && (companyLink.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      if (next) jobTitle = next.textContent.trim();
+      scope = scope.parentElement;
+    }
+  }
+
   // Try 2b: the title in the top card is usually a link to the job itself
   // (/jobs/view/<id>). On the split search view, match the open job's id
   // (?currentJobId=...) so we don't grab a different job from the list.
@@ -136,11 +155,13 @@ function extractLinkedInJobInfo() {
 }
 
 // True for the "<location> · <posted> · <n> applicants" line under the
-// title. LinkedIn words the last part a few ways ("50 applicants", "Over 100
-// people clicked apply", ...), so only require the "ago" plus one of those.
+// title. LinkedIn words this a few ways ("50 applicants", "Over 100 people
+// clicked apply") and doesn't always show the "posted X ago" part, so any
+// one of those is enough.
 function isLinkedInMetaLine(p) {
   const text = p.textContent;
-  return /\bago\b/i.test(text) && /applicant|clicked apply|people|·/i.test(text);
+  return /applicant|clicked apply/i.test(text)
+      || (/\bago\b/i.test(text) && text.includes('·'));
 }
 
 // Strips all query/tracking parameters from a LinkedIn job URL — the numeric
