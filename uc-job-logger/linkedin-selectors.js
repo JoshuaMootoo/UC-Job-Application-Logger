@@ -94,22 +94,21 @@ function extractLinkedInJobInfo() {
   }
 
   // Try 4: parse the tab title if either field is still missing. LinkedIn
-  // has used a couple of different title formats over time.
+  // has used a few formats over time; the current "|" one is tried first,
+  // because job titles themselves often contain " - " (e.g. "Specialist -
+  // Days") which the older dash format would split on.
   if (!company || !jobTitle) {
-    const title = document.title;
-    let match = title.match(/^(.*?)\s+hiring\s+(.*?)\s+in\s+/i);            // "Company hiring Job Title in Location | LinkedIn"
-    if (!match) match = title.match(/^(.*?)\s+-\s+(.*?)\s*\|\s*LinkedIn/i); // "Job Title - Company | LinkedIn"
-    if (match) {
-      company  = company  || match[1].trim();
-      jobTitle = jobTitle || match[2].trim();
-    } else {
-      // Current format: "Job Title | Company | LinkedIn" (sometimes prefixed
-      // with a "(3) " notification count).
-      const m = title.replace(/^\(\d+\)\s*/, '').match(/^(.*?)\s*\|\s*(.*?)\s*\|\s*LinkedIn/i);
-      if (m) {
-        jobTitle = jobTitle || m[1].trim();
-        company  = company  || m[2].trim();
-      }
+    const title = document.title.replace(/^\(\d+\)\s*/, ''); // drop "(3) " notification count
+    let m;
+    if ((m = title.match(/^(.*)\s*\|\s*(.*?)\s*\|\s*LinkedIn\s*$/i))) {     // "Job Title | Company | LinkedIn"
+      jobTitle = jobTitle || m[1].trim();
+      company  = company  || m[2].trim();
+    } else if ((m = title.match(/^(.*?)\s+hiring\s+(.*?)\s+in\s+/i))) {      // "Company hiring Job Title in Location | LinkedIn"
+      company  = company  || m[1].trim();
+      jobTitle = jobTitle || m[2].trim();
+    } else if ((m = title.match(/^(.*)\s+-\s+(.*?)\s*\|\s*LinkedIn/i))) {    // "Job Title - Company | LinkedIn"
+      jobTitle = jobTitle || m[1].trim();
+      company  = company  || m[2].trim();
     }
   }
 
