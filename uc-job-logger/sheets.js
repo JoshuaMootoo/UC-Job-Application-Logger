@@ -87,8 +87,8 @@ function markOutcomeUpdated(sheetRow) {
 }
 
 // ── Append a new row ─────────────────────────────────────────────────────────
-// Used by the "Add job from LinkedIn/Indeed" feature (popup.js and
-// linkedin-content.js/indeed-content.js) to log a job that has no existing
+// Used by the "Add job from LinkedIn/Indeed/Reed" feature (popup.js and
+// the linkedin-/indeed-/reed-content.js scripts) to log a job that has no existing
 // sheet row yet. Date Applied (column A) is set to today, matching the
 // DD/MM/YYYY format used everywhere else. datePosted (column H) is purely
 // informational — it's never read back by the UC auto-fill or status logic,

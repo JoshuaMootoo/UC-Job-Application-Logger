@@ -3,7 +3,7 @@
 A Chrome extension that reads your job applications from a Google Sheet and
 injects a floating panel into Universal Credit journal pages so you can
 copy field values or auto-fill the journal entry form with one click. It also
-lets you log a job straight from LinkedIn or Indeed — either with a button
+lets you log a job straight from LinkedIn, Indeed or Reed — either with a button
 while you're viewing the listing, or by pasting a link into the toolbar popup.
 
 ---
@@ -26,7 +26,11 @@ uc-job-logger/
 ├── indeed-content.js      Injected into Indeed job pages — "Add to Job Logger" button
 ├── indeed-panel.html      Indeed button markup (loaded into a shadow DOM)
 ├── indeed-panel.css       Indeed button styles (scoped inside the shadow DOM)
-├── popup.html             Toolbar popup — paste a LinkedIn or Indeed link from anywhere
+├── reed-selectors.js      Reads job details off a Reed job page or search-result card
+├── reed-content.js        Injected into Reed pages — "Add to Job Logger" buttons
+├── reed-panel.html        Reed button markup (loaded into a shadow DOM)
+├── reed-panel.css         Reed button styles (scoped inside the shadow DOM)
+├── popup.html             Toolbar popup — paste a LinkedIn, Indeed or Reed link from anywhere
 ├── popup.js               Popup logic — triggers the background-tab scrape and saves
 ├── popup.css              Popup styles
 ├── background.js          Service worker — writes to Sheets and scrapes pasted links
@@ -100,10 +104,12 @@ The extension expects columns in this exact order:
 
 Row 1 should be a header row — it is skipped automatically.
 
-Rows added via the LinkedIn/Indeed button/popup set column A to the date you
+Rows added via the LinkedIn/Indeed/Reed button/popup set column A to the date you
 added the listing — edit it later if the date you actually apply differs.
 Column H is filled in automatically for LinkedIn (parsed from the listing's
-"posted X ago" text); Indeed doesn't support this yet, so it's left blank there.
+"posted X ago" text) and Reed (the exact date, e.g. `10/12/2026`, from a job
+page; the "1 hr ago" text when added from a search-results card). Indeed
+doesn't support this yet, so it's left blank there.
 
 ### 5. Load the extension in Chrome
 
@@ -129,9 +135,9 @@ Column H is filled in automatically for LinkedIn (parsed from the listing's
 
 ---
 
-## Adding a job from LinkedIn or Indeed
+## Adding a job from LinkedIn, Indeed or Reed
 
-There are two ways to log a job you found on LinkedIn or Indeed — a new row
+There are two ways to log a job you found on LinkedIn, Indeed or Reed — a new row
 is appended with today's date, the company, job title and link (plus, for
 LinkedIn, when the listing was posted — see column H above).
 
@@ -139,11 +145,15 @@ LinkedIn, when the listing was posted — see column H above).
 
 1. Open any `linkedin.com/jobs/view/...` page, a LinkedIn job search page
    (`linkedin.com/jobs/search/...` or `.../search-results/...`), or a
-   `uk.indeed.com/viewjob...` page.
+   `uk.indeed.com/viewjob...` page, or a `reed.co.uk/jobs/<title>/<id>` page.
 2. A **+ Add to Job Logger** button appears inline, right next to the company name.
 3. Click it — it reads the job title/company straight off the page and adds
    a row to your sheet. The button flips to **✓ Added**; it resets
    automatically if you click through to a different listing.
+
+On Reed search results (`reed.co.uk/jobs/...-jobs-in-...`) every result card
+gets its own button next to the company name, so you can log a job without
+opening it.
 
 On the LinkedIn/Indeed search-results split view (a results list next to a
 job detail pane), the button reads whichever job is currently open in the
@@ -152,7 +162,7 @@ detail pane, not the list.
 **From anywhere, by pasting a link:**
 
 1. Click the extension's icon in the toolbar.
-2. Paste a LinkedIn or Indeed job URL and click **Fetch**.
+2. Paste a LinkedIn, Indeed or Reed job URL and click **Fetch**.
 3. The extension briefly opens the link in a background tab (using your
    real logged-in session/cookies — a plain background fetch gets
    blocked/redirected on both sites instead of returning the real posting,
@@ -225,6 +235,16 @@ button and the popup:
    company) and update the selectors.
 4. Reload the extension in `chrome://extensions` and refresh the Indeed page.
 
+**Reed (`reed-selectors.js`):**
+
+1. On a job page, `extractReedJobInfo()` reads the schema.org `JobPosting`
+   JSON-LD block Reed embeds for Google Jobs (title, company, date posted),
+   falling back to `<h1>` and `[data-qa="job-posted-by"] a` if it's missing.
+2. On search results, `extractReedCardInfo()` reads each card's
+   `a[data-qa="job-card-title"]` and `[data-qa="job-posted-by"]` line.
+3. If either breaks, inspect those elements in DevTools and update the
+   selectors, then reload the extension.
+
 If you already had `apps-script.js` deployed from before the LinkedIn/Indeed
 feature was added, paste the updated file back into your Sheet's Apps Script
 editor and create a new deployment (**Deploy → Manage deployments → edit →
@@ -243,7 +263,7 @@ sheet" will fail.
 | Auto-fill fills 0 fields | Form field IDs have changed | Follow "Updating selectors" above |
 | Copied value is empty | Data missing in that sheet cell | Check the sheet row |
 | LinkedIn/Indeed button/popup fields come back empty | Site markup changed, or you're not logged in to that site in this Chrome profile | Log in to the site; follow "Updating LinkedIn/Indeed extraction" above |
-| Popup "Fetch" times out | The job page took too long to load, or the link isn't a job page | Re-check the URL is a `linkedin.com/jobs/view/...` or `uk.indeed.com/viewjob...` link and try again |
+| Popup "Fetch" times out | The job page took too long to load, or the link isn't a job page | Re-check the URL is a `linkedin.com/jobs/view/...`, `uk.indeed.com/viewjob...` or `reed.co.uk/jobs/<title>/<id>` link and try again |
 | "Add to sheet" fails after upgrading | Apps Script deployment predates the appendRow support | Redeploy `apps-script.js` — see "Updating LinkedIn/Indeed extraction" above |
 
 ---
@@ -258,3 +278,4 @@ sheet" will fail.
 | Host permission: `sheets.googleapis.com` | Allows `fetch()` calls to the Sheets API v4 |
 | Host permission: `linkedin.com` | Lets the "Add to Job Logger" button run on job pages, and lets the background worker open/read a pasted link |
 | Host permission: `uk.indeed.com` | Lets the "Add to Job Logger" button run on job pages, and lets the background worker open/read a pasted link |
+| Host permission: `reed.co.uk` | Lets the "Add to Job Logger" buttons run on job and search pages, and lets the background worker open/read a pasted link |
