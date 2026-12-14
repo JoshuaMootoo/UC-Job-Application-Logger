@@ -14,12 +14,13 @@
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*",
     "*://*.linkedin.com/*",
-    "*://uk.indeed.com/*"
+    "*://uk.indeed.com/*",
+    "*://*.reed.co.uk/*"
   ],
 
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Add job from LinkedIn or Indeed"
+    "default_title": "Add job from LinkedIn, Indeed or Reed"
   },
 
   "content_scripts": [
@@ -40,6 +41,11 @@
       "matches": ["*://uk.indeed.com/viewjob*", "*://uk.indeed.com/jobs*"],
       "js": ["config.js", "indeed-selectors.js", "sheets.js", "indeed-content.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://www.reed.co.uk/jobs*"],
+      "js": ["config.js", "reed-selectors.js", "sheets.js", "reed-content.js"],
+      "run_at": "document_idle"
     }
   ],
 
@@ -55,6 +61,10 @@
     {
       "resources": ["indeed-panel.html", "indeed-panel.css"],
       "matches": ["*://uk.indeed.com/*"]
+    },
+    {
+      "resources": ["reed-panel.html", "reed-panel.css"],
+      "matches": ["*://*.reed.co.uk/*"]
     }
   ],
 

@@ -1,5 +1,5 @@
-// ─── Add-job-from-LinkedIn-or-Indeed popup ─────────────────────────────────
-// Lets you paste a LinkedIn or Indeed job link from anywhere (not just while
+// ─── Add-job-from-LinkedIn/Indeed/Reed popup ─────────────────────────────────
+// Lets you paste a LinkedIn, Indeed or Reed job link from anywhere (not just while
 // browsing that site) and log it to the sheet. Fetching the URL directly
 // would get blocked/redirected instead of returning the real posting, so
 // "Fetch" asks background.js to open the link in a hidden tab (using your
@@ -20,7 +20,7 @@ fetchBtn.addEventListener('click', async () => {
   const url  = linkInput.value.trim();
   const site = detectSite(url);
   if (!site) {
-    setStatus('Paste a linkedin.com/jobs/... or uk.indeed.com job link', true);
+    setStatus('Paste a LinkedIn, Indeed or reed.co.uk job link', true);
     return;
   }
 
@@ -71,7 +71,7 @@ saveBtn.addEventListener('click', async () => {
 });
 
 // Identifies which site a pasted URL belongs to, so the right extraction
-// logic gets injected into the background tab. Returns null if neither matches.
+// logic gets injected into the background tab. Returns null if none match.
 function detectSite(url) {
   try {
     const u = new URL(url);
@@ -80,6 +80,9 @@ function detectSite(url) {
     }
     if (/(^|\.)indeed\.com$/.test(u.hostname) && (u.pathname.includes('/viewjob') || u.pathname.includes('/jobs'))) {
       return { selectorsFile: 'indeed-selectors.js', extractFnName: 'extractIndeedJobInfo' };
+    }
+    if (/(^|\.)reed\.co\.uk$/.test(u.hostname) && /^\/jobs\/[^/]+\/\d+/.test(u.pathname)) {
+      return { selectorsFile: 'reed-selectors.js', extractFnName: 'extractReedJobInfo' };
     }
     return null;
   } catch {

@@ -4,7 +4,7 @@
 // The background worker is used because content scripts cannot make
 // cross-origin fetch requests.
 //
-// Also handles scrapeJobPage: opens a pasted LinkedIn or Indeed job URL in a
+// Also handles scrapeJobPage: opens a pasted LinkedIn, Indeed or Reed job URL in a
 // background tab (so it loads with the user's real session/cookies — a
 // plain fetch() gets blocked/redirected by both sites instead of returning
 // the actual posting), reads the rendered page, then closes the tab.
@@ -54,7 +54,7 @@ async function postToAppsScript(payload, appsScriptUrl) {
 }
 
 // Opens `url` in a hidden background tab, waits for it to render, injects
-// `selectorsFile` (linkedin-selectors.js or indeed-selectors.js) and calls
+// `selectorsFile` (linkedin-, indeed- or reed-selectors.js) and calls
 // the extraction function it defines (by name, since executeScript's `func`
 // can't directly reference a function from another file), then closes the
 // tab and returns the extracted { jobTitle, company, jobUrl }.
